@@ -2,36 +2,27 @@ import { useEffect, useRef, useState } from 'react'
 import { createStompClient, subscribeBlueprint } from './lib/stompClient.js'
 import { createSocket } from './lib/socketIoClient.js'
 
-const API_BASE = import.meta.env.VITE_API_BASE ?? 'http://localhost:8080' // Spring
-const IO_BASE  = import.meta.env.VITE_IO_BASE  ?? 'http://localhost:3001' // Node/Socket.IO
+const API_BASE = import.meta.env.VITE_API_BASE ?? 'http://localhost:8080'
+const IO_BASE  = import.meta.env.VITE_IO_BASE  ?? 'http://localhost:3001'
 
 export default function App() {
   const [tech, setTech] = useState('stomp')
   const [author, setAuthor] = useState('juan')
   const [name, setName] = useState('plano-1')
   const canvasRef = useRef(null)
-
   const stompRef = useRef(null)
   const unsubRef = useRef(null)
   const socketRef = useRef(null)
 
+  // Carga inicial de puntos
   useEffect(() => {
-    fetch(`${tech==='stomp'?API_BASE:IO_BASE}/api/blueprints/${author}/${name}`)
-      .then(r=>r.json())
-      .then(drawAll)
+    fetch(`${tech==='stomp'?API_BASE:IO_BASE}/api/v1/blueprints/${author}/${name}`)
+      .then(r => r.json())
+      .then(res => { if (res.data) drawAll(res.data) })
+      .catch(err => console.error('fetch error', err))
   }, [tech, author, name])
 
-  function drawAll(bp) {
-    const ctx = canvasRef.current?.getContext('2d')
-    if (!ctx) return
-    ctx.clearRect(0,0,600,400)
-    ctx.beginPath()
-    bp.points.forEach((p,i)=> {
-      if (i===0) ctx.moveTo(p.x,p.y); else ctx.lineTo(p.x,p.y)
-    })
-    ctx.stroke()
-  }
-
+  // Conexión STOMP / Socket.IO
   useEffect(() => {
     unsubRef.current?.(); unsubRef.current = null
     stompRef.current?.deactivate?.(); stompRef.current = null
@@ -41,7 +32,9 @@ export default function App() {
       const client = createStompClient(API_BASE)
       stompRef.current = client
       client.onConnect = () => {
-        unsubRef.current = subscribeBlueprint(client, author, name, (upd)=> {
+        console.log('STOMP conectado')
+        unsubRef.current = subscribeBlueprint(client, author, name, (upd) => {
+          console.log('mensaje recibido', upd)
           drawAll({ points: upd.points })
         })
       }
@@ -51,8 +44,9 @@ export default function App() {
       socketRef.current = s
       const room = `blueprints.${author}.${name}`
       s.emit('join-room', room)
-      s.on('blueprint-update', (upd)=> drawAll({ points: upd.points }))
+      s.on('blueprint-update', (upd) => drawAll({ points: upd.points }))
     }
+
     return () => {
       unsubRef.current?.(); unsubRef.current = null
       stompRef.current?.deactivate?.()
@@ -60,9 +54,21 @@ export default function App() {
     }
   }, [tech, author, name])
 
+  function drawAll(bp) {
+    const ctx = canvasRef.current?.getContext('2d')
+    if (!ctx || !bp?.points) return
+    ctx.clearRect(0, 0, 600, 400)
+    ctx.beginPath()
+    bp.points.forEach((p, i) => {
+      if (i === 0) ctx.moveTo(p.x, p.y); else ctx.lineTo(p.x, p.y)
+    })
+    ctx.stroke()
+  }
+
   function onClick(e) {
     const rect = e.target.getBoundingClientRect()
     const point = { x: Math.round(e.clientX - rect.left), y: Math.round(e.clientY - rect.top) }
+    console.log('click', point, 'stomp connected:', stompRef.current?.connected)
 
     if (tech === 'stomp' && stompRef.current?.connected) {
       stompRef.current.publish({ destination: '/app/draw', body: JSON.stringify({ author, name, point }) })
