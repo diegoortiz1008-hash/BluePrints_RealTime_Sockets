@@ -1,177 +1,106 @@
-# Lab P4 — BluePrints en Tiempo Real (Sockets & STOMP)
-
-> **Repositorio:** `DECSIS-ECI/Lab_P4_BluePrints_RealTime-Sokets`  
-> **Front:** React + Vite (Canvas, CRUD, y selector de tecnología RT)  
-> **Backends guía (elige uno o compáralos):**
-> - **Socket.IO (Node.js):** https://github.com/DECSIS-ECI/example-backend-socketio-node-/blob/main/README.md
-> - **STOMP (Spring Boot):** https://github.com/DECSIS-ECI/example-backend-stopm/tree/main
-
-## 🎯 Objetivo del laboratorio
-Implementar **colaboración en tiempo real** para el caso de BluePrints. El Front consume la API CRUD de la Parte 3 (o equivalente) y habilita tiempo real usando **Socket.IO** o **STOMP**, para que múltiples clientes dibujen el mismo plano de forma simultánea.
-
-Al finalizar, el equipo debe:
-1. Integrar el Front con su **API CRUD** (listar/crear/actualizar/eliminar planos, y total de puntos por autor).
-2. Conectar el Front a un backend de **tiempo real** (Socket.IO **o** STOMP) siguiendo los repos guía.
-3. Demostrar **colaboración en vivo** (dos pestañas navegando el mismo plano).
-
+# Lab P5 – BluePrints en Tiempo Real
+ 
+**Escuela Colombiana de Ingeniería – Arquitecturas de Software**
+**Estudiante:** Diego Ortiz
+ 
+API del Lab 4 (Spring Boot + PostgreSQL) extendida con colaboración en tiempo real usando **STOMP** y **Socket.IO**, con un frontend en React que permite alternar entre ambas tecnologías.
+ 
 ---
-
-## 🧩 Alcance y criterios funcionales
-- **CRUD** (REST):
-  - `GET /api/blueprints?author=:author` → lista por autor (incluye total de puntos).
-  - `GET /api/blueprints/:author/:name` → puntos del plano.
-  - `POST /api/blueprints` → crear.
-  - `PUT /api/blueprints/:author/:name` → actualizar.
-  - `DELETE /api/blueprints/:author/:name` → eliminar.
-- **Tiempo real (RT)** (elige uno):
-  - **Socket.IO** (rooms): `join-room`, `draw-event` → broadcast `blueprint-update`.
-  - **STOMP** (topics): `@MessageMapping("/draw")` → `convertAndSend(/topic/blueprints.{author}.{name})`.
-- **UI**:
-  - Canvas con **dibujo por clic** (incremental).
-  - Panel del autor: **tabla** de planos y **total de puntos** (`reduce`).
-  - Barra de acciones: **Create / Save/Update / Delete** y **selector de tecnología** (None / Socket.IO / STOMP).
-- **DX/Calidad**: código limpio, manejo de errores, README de equipo.
-
----
-
-## 🏗️ Arquitectura (visión rápida)
-
+ 
+## Arquitectura
+ 
 ```
-React (Vite)
- ├─ HTTP (REST CRUD + estado inicial) ───────────────> Tu API (P3 / propia)
- └─ Tiempo Real (elige uno):
-     ├─ Socket.IO: join-room / draw-event ──────────> Socket.IO Server (Node)
-     └─ STOMP: /app/draw -> /topic/blueprints.* ────> Spring WebSocket/STOMP
+React (Vite, puerto 5173)
+ ├─ HTTP REST ────────────────> API Spring Boot (puerto 8080) → PostgreSQL
+ ├─ STOMP ────────────────────> Spring WebSocket (puerto 8080)
+ └─ Socket.IO ────────────────> Servidor Node.js (puerto 3001)
 ```
-
-**Convenciones recomendadas**  
-- **Plano como canal/sala**: `blueprints.{author}.{name}`  
-- **Payload de punto**: `{ x, y }`
-
+ 
+Cada plano se identifica como canal/sala con el formato `blueprints.{author}.{name}`.
+ 
 ---
-
-## 📦 Repos guía (clona/consulta)
-- **Socket.IO (Node.js)**: https://github.com/DECSIS-ECI/example-backend-socketio-node-/blob/main/README.md  
-  - *Uso típico en el cliente:* `io(VITE_IO_BASE, { transports: ['websocket'] })`, `join-room`, `draw-event`, `blueprint-update`.
-- **STOMP (Spring Boot)**: https://github.com/DECSIS-ECI/example-backend-stopm/tree/main  
-  - *Uso típico en el cliente:* `@stomp/stompjs` → `client.publish('/app/draw', body)`; suscripción a `/topic/blueprints.{author}.{name}`.
-
----
-
-## ⚙️ Variables de entorno (Front)
-Crea `.env.local` en la raíz del proyecto **Front**:
+ 
+## Puesta en marcha
+ 
+### 1. Base de datos
 ```bash
-# REST (tu backend CRUD)
-VITE_API_BASE=http://localhost:8080
-
-# Tiempo real: apunta a uno u otro según el backend que uses
-VITE_IO_BASE=http://localhost:3001     # si usas Socket.IO (Node)
-VITE_STOMP_BASE=http://localhost:8080  # si usas STOMP (Spring)
+docker compose up -d
 ```
-En la UI, selecciona la tecnología en el **selector RT**.
-
----
-
-## 🚀 Puesta en marcha
-
-### 1) Backend RT (elige uno)
-
-**Opción A — Socket.IO (Node.js)**  
-Sigue el README del repo guía:  
-https://github.com/DECSIS-ECI/example-backend-socketio-node-/blob/main/README.md
+ 
+### 2. Backend Spring (REST + STOMP)
 ```bash
-npm i
+mvn spring-boot:run
+```
+Expone puerto 8080.
+ 
+### 3. Backend Socket.IO (Node.js)
+En el repo `example-backend-socketio-node-`:
+```bash
+npm install
 npm run dev
-# expone: http://localhost:3001
-# prueba rápida del estado inicial:
-curl http://localhost:3001/api/blueprints/juan/plano-1
 ```
-
-**Opción B — STOMP (Spring Boot)**  
-Sigue el repo guía:  
-https://github.com/DECSIS-ECI/example-backend-stopm/tree/main
+Expone puerto 3001.
+ 
+### 4. Frontend
+En el repo del frontend:
 ```bash
-./mvnw spring-boot:run
-# expone: http://localhost:8080
-# endpoint WS (ej.): /ws-blueprints
-```
-
-### 2) Front (este repo)
-```bash
-npm i
+npm install
 npm run dev
-# http://localhost:5173
 ```
-En la interfaz: selecciona **Socket.IO** o **STOMP**, define `author` y `name`, abre **dos pestañas** y dibuja en el canvas (clics).
-
+Abre [http://localhost:5173](http://localhost:5173).
+ 
 ---
+ 
+## Cómo probar la colaboración
+ 
+1. Abre dos pestañas en `http://localhost:5173`
+2. En ambas selecciona la misma tecnología (STOMP o Socket.IO), autor y plano
+3. Haz clic en el canvas de una pestaña — los puntos aparecen en tiempo real en la otra
+<img width="1917" height="967" alt="image" src="https://github.com/user-attachments/assets/718716ec-fd2d-4637-9732-197cb88a6102" />
 
-## 🔌 Protocolos de Tiempo Real (detalle mínimo)
-
-### A) Socket.IO
-- **Unirse a sala**
-  ```js
-  socket.emit('join-room', `blueprints.${author}.${name}`)
-  ```
-- **Enviar punto**
-  ```js
-  socket.emit('draw-event', { room, author, name, point: { x, y } })
-  ```
-- **Recibir actualización**
-  ```js
-  socket.on('blueprint-update', (upd) => { /* append points y repintar */ })
-  ```
-
-### B) STOMP
-- **Publicar punto**
-  ```js
-  client.publish({ destination: '/app/draw', body: JSON.stringify({ author, name, point }) })
-  ```
-- **Suscribirse a tópico**
-  ```js
-  client.subscribe(`/topic/blueprints.${author}.${name}`, (msg) => { /* append points y repintar */ })
-  ```
-
+ 
 ---
-
-## 🧪 Casos de prueba mínimos
-- **Estado inicial**: al seleccionar plano, el canvas carga puntos (`GET /api/blueprints/:author/:name`).  
-- **Dibujo local**: clic en canvas agrega puntos y redibuja.  
-- **RT multi-pestaña**: con 2 pestañas, los puntos se **replican** casi en tiempo real.  
-- **CRUD**: Create/Save/Delete funcionan y refrescan la lista y el **Total** del autor.
-
+ 
+## Endpoints y protocolos
+ 
+### REST (Spring)
+- `GET /api/v1/blueprints/{author}/{name}` — estado inicial del plano
+- `POST /api/v1/blueprints` — crear plano
+### STOMP (Spring, puerto 8080)
+- Endpoint WS: `/ws-blueprints`
+- Publicar punto: `/app/draw`
+- Suscripción: `/topic/blueprints.{author}.{name}`
+### Socket.IO (Node, puerto 3001)
+- Evento entrada: `draw-event` con `{ room, author, name, point }`
+- Evento salida: `blueprint-update` con `{ author, name, points }`
+- Unirse a sala: `join-room`
 ---
-
-## 📊 Entregables del equipo
-1. Código del Front integrado con **CRUD** y **RT** (Socket.IO o STOMP).  
-2. **Video corto** (≤ 90s) mostrando colaboración en vivo y operaciones CRUD.  
-3. **README del equipo**: setup, endpoints usados, decisiones (rooms/tópicos), y (opcional) breve comparativa Socket.IO vs STOMP.
-
+ 
+## Comparativa STOMP vs Socket.IO
+ 
+| Aspecto | STOMP | Socket.IO |
+|---------|-------|-----------|
+| Ecosistema | Java / Spring | Node.js |
+| Integración con la API | En el mismo backend | Backend separado |
+| Modelo | Publicación / suscripción a tópicos | Emisión de eventos a salas |
+| Reconexión | Manual | Incluida |
+| Ideal para | Sistemas empresariales Java | Apps rápidas en JavaScript |
+ 
+En este proyecto ambos ofrecen la misma experiencia al usuario. STOMP tiene la ventaja de integrarse directamente al backend existente sin necesidad de un servidor adicional, mientras que Socket.IO es más liviano y fácil de configurar cuando el stack ya es JavaScript.
+ 
 ---
-
-## 🧮 Rúbrica sugerida
-- **Funcionalidad (40%)**: RT estable (join/broadcast), aislamiento por plano, CRUD operativo.  
-- **Calidad técnica (30%)**: estructura limpia, manejo de errores, documentación clara.  
-- **Observabilidad/DX (15%)**: logs útiles (conexión, eventos), health checks básicos.  
-- **Análisis (15%)**: hallazgos (latencia/reconexión) y, si aplica, pros/cons Socket.IO vs STOMP.
-
+ 
+## Decisiones técnicas
+ 
+- **Persistencia:** solo el backend Spring persiste los puntos en PostgreSQL. El servidor Socket.IO retransmite pero no guarda estado.
+- **Aislamiento por plano:** cada combinación `author/name` es una sala/tópico independiente.
+- **`@Transactional` en el handler STOMP:** necesario para evitar `LazyInitializationException` al acceder a los puntos del blueprint después de agregarlo.
+- **CORS:** configurado para permitir peticiones desde `localhost:5173` durante desarrollo.
 ---
-
-## 🩺 Troubleshooting
-- **Pantalla en blanco (Front)**: revisa consola; confirma `@vitejs/plugin-react` instalado y que `AppP4.jsx` esté en `src/`.  
-- **No hay broadcast**: ambas pestañas deben hacer `join-room` al **mismo** plano (Socket.IO) o suscribirse al **mismo tópico** (STOMP).  
-- **CORS**: en dev permite `http://localhost:5173`; en prod, **restringe orígenes**.  
-- **Socket.IO no conecta**: fuerza transporte WebSocket `{ transports: ['websocket'] }`.  
-- **STOMP no recibe**: verifica `brokerURL`/`webSocketFactory` y los prefijos `/app` y `/topic` en Spring.
-
----
-
-## 🔐 Seguridad (mínimos)
-- Validación de payloads (p. ej., zod/joi).  
-- Restricción de orígenes en prod.  
-- Opcional: **JWT** + autorización por plano/sala.
-
----
-
-## 📄 Licencia
-MIT (o la definida por el curso/equipo).
+ 
+## Troubleshooting
+ 
+- **No hay broadcast:** verifica que ambas pestañas están en la misma sala/tópico (mismo autor y nombre de plano).
+- **404 al cargar puntos iniciales:** el plano debe existir en la BD; créalo con `POST /api/v1/blueprints`.
+- **CORS bloqueado:** revisa que la configuración de CORS permite el origen del frontend.
+- **WebSocket 400:** confirma que el frontend usa SockJS (`webSocketFactory`) y no `brokerURL` directo.
